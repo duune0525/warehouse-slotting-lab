@@ -1,5 +1,5 @@
 const KEY='slotting-v1',APP='slotting-project',FIELDS=['items','locs'],SETTINGS={penalty:'10',speed:'220',rate:'18'};
-const TEMPLATES={items:'sku,name,picks,location,size\nPK-100,Packing tape,120,C-03,small\n',locs:'location,distance,size,level\nA-01,15,small,waist\nC-03,90,small,low\n'};
+const TEMPLATES={items:'sku,name,picks,location,size,weight,zone\nPK-100,Packing tape,120,C-03,small,5,general\n',locs:'location,distance,size,level,max weight,zone\nA-01,15,small,waist,20,general\nC-03,90,small,low,20,general\n'};
 function samples(){
   const locs=['location,distance,size,level'],levels=['low','waist','high'];
   ['A','B','C','D'].forEach((aisle,a)=>{for(let n=1;n<=6;n++)locs.push(`${aisle}-0${n},${20+a*25+n*6},${n>4?'large':'small'},${levels[n%3]}`)});
@@ -11,22 +11,25 @@ const state=()=>Object.fromEntries([['app',APP],...FIELDS.map(k=>[k,$(k+'Text').
 function fill(d){FIELDS.forEach(k=>$(k+'Text').value=str(d&&d[k]));for(const k in SETTINGS)$(k).value=str(d&&d[k],12)||SETTINGS[k];compute()}
 function compute(){
   const s=state();store.set(KEY,s);
-  result=Slot.plan(s.items,s.locs,{penalty:Common.num(s.penalty),speed:Common.num(s.speed),rate:Common.num(s.rate)});render();
+  result=Slot.plan(s.items,s.locs,{penalty:s.penalty,speed:s.speed,rate:s.rate});render();
 }
 function render(){
   const r=result;
-  $('problems').replaceChildren(...(r.errors.length?[el('div',{class:'note'},'Check the data:',el('ul',null,...r.errors.slice(0,12).map(e=>el('li',null,e))))]:[]));
+  showErrors('problems',r.errors);
   $('kpis').replaceChildren(kpi('Walking now, feet a week',fmt(Math.round(r.now))),kpi('After moves',fmt(Math.round(r.next))),kpi('Less walking',r.percent.toFixed(0)+'%'),kpi('Labor saved a year',money(r.dollarsPerYear)));
-  $('rows').replaceChildren(...(r.moves.length?r.moves.map(m=>el('tr',null,el('td',null,el('strong',null,m.sku),el('div',{class:'sub'},m.name)),el('td',{class:'n'},fmt(m.picks)),el('td',null,el('strong',null,`${m.from} to ${m.to}`),m.occupant?el('div',{class:'sub'},`${m.occupant} is there now`):el('div',{class:'sub'},'Empty now')),el('td',{class:'n'},m.saved>=0?fmt(Math.round(m.saved)):[el('span',{class:'status warn'},'Makes room'),el('div',{class:'sub'},`${fmt(Math.round(-m.saved))} more`)].reduce((w,c)=>(w.append(c),w),el('div',null))))):[emptyRow(4,r.rows.length?'This layout is already the shortest for these picks.':'Add items and locations on the Data tab, or load the sample warehouse.')]));
+  replaceContent('rows',(r.moves.length?pageRows('rows',r.moves,render).map(m=>el('tr',null,el('td',null,el('strong',null,m.sku),el('div',{class:'sub'},m.name)),el('td',{class:'n'},fmt(m.picks)),el('td',null,el('strong',null,`${m.from} to ${m.to}`),m.occupant?el('div',{class:'sub'},`${m.occupant} is there now`):el('div',{class:'sub'},'Empty now')),el('td',{class:'n'},m.saved>=0?fmt(Math.round(m.saved)):[el('span',{class:'status warn'},'Makes room'),el('div',{class:'sub'},`${fmt(Math.round(-m.saved))} more`)].reduce((w,c)=>(w.append(c),w),el('div',null))))):[emptyRow(4,r.errors.length?'No moves to show. Resolve the listed data or placement issues.':r.rows.length?'No moves improve this layout under the entered rules.':'Add items and locations on the Data tab, or load the sample warehouse.')]));
   $('csvBtn').disabled=!r.moves.length;
 }
 const showTab=tabs();
 sources(FIELDS,TEMPLATES,compute);
 project(APP,state,d=>{fill(d);showTab('resultTab')});
-Object.keys(SETTINGS).forEach(k=>$(k).oninput=compute);
+Object.keys(SETTINGS).forEach(k=>$(k).oninput=debounce(compute));
 $('runBtn').onclick=()=>{compute();showTab('resultTab');window.scrollTo(0,0)};
-$('sampleBtn').onclick=()=>{if($('itemsText').value.trim()&&!confirm('Replace your data with the samples?'))return;fill(samples());showTab('resultTab');window.scrollTo(0,0);toast('Sample warehouse loaded. It is made up.')};
+$('sampleBtn').onclick=()=>{if(FIELDS.some(k=>$(k+'Text').value.trim())&&!confirm('Replace your data with the samples?'))return;fill(samples());showTab('resultTab');window.scrollTo(0,0);toast('Sample warehouse loaded. It is made up.')};
 $('csvBtn').onclick=()=>download('move-list.csv',Slot.exportMoves(result));
 $('printBtn').onclick=()=>window.print();
 $('newBtn').onclick=()=>{if(confirm('Clear all data from this browser?'))fill(null)};
 fill(store.get(KEY));
+
+window.addEventListener('beforeprint',()=>{printAllRows=true;render()});
+window.addEventListener('afterprint',()=>{printAllRows=false;render()});

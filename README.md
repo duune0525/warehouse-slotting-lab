@@ -1,24 +1,13 @@
 # Warehouse Slotting Lab
 
-Find where each item should sit so pickers walk less. Runs in the browser. No install, no account, no API key.
+Open index.html locally. Start with Load sample warehouse or both CSV templates. Include every occupied location and item, plus any empty locations. Run checks with: node test.js
 
-- Puts busy items close to the pack station while respecting location size
-- Move list with the biggest savings first, showing what sits in each destination now
-- Estimates feet walked, hours and labor cost saved
-- Imports CSV or pasted rows, exports the move list, saves projects as JSON
+- Minimize picks x round-trip distance, including an optional low/high shelf penalty. When a rule-following assignment exists, the Hungarian algorithm finds the exact minimum for this model.
+- Each item occupies one location. Size, matching zone (including blank zones), and entered load limits restrict destinations. Weight means the total stored load, using the same units as location limits.
+- Missing item weight cannot qualify for a location with a load limit. Blank location limit means none entered; zero allows only zero load. Current rule violations are reported and may be corrected by a move.
+- Unplaceable items stay in their current locations with warnings. Resolve those warnings before using the plan. Invalid rows reject the plan so occupied locations cannot silently become empty.
+- Estimate walking, time and annual labor change. Download the move CSV, print all moves or save/open a JSON project. Browser saving reports failures.
 
-## Run it
-Download the folder and open `index.html` in a browser.
+CSV accepts comma, semicolon or tab separators, quoted fields, BOMs and Windows line endings. Numbers use dot decimals and grouped thousands. Templates include weight, zone and load limits. Tables show 100 rows per page.
 
-## Test it
-`node test.js`
-
-## Method
-Each pick is counted as a round trip from the pack station: picks × 2 × distance, plus an optional penalty for low or high shelves. The plan is the exact cheapest one-item-per-location assignment (Hungarian algorithm), so it is optimal for this model.
-
-Items with no size count as small. Locations with no size can hold anything.
-
-## Limits
-- Real pickers often collect several items per trip, so treat the savings as a comparison, not a promise.
-- Does not know item weight, hazard rules or which products must stay apart.
-- Up to 250 items and 500 locations. Data stays in your browser unless you save a file. Fonts load from jsDelivr.
+Limits: 600 items and 1,200 locations because exact assignment has substantial processing cost. Larger inputs are rejected in full. Files are limited to 5 MiB and pasted text to 5,242,880 characters. This assumes a separate round trip per pick, one item per location, and every occupied location listed. Omitted inventory, routes, replenishment, move labor and shared shelf/rack loads are not modeled. Savings are estimates and can be negative when correcting a placement. Review product, load and storage requirements yourself. Data stays on this device unless you copy, print or save it.
